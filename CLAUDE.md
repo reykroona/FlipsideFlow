@@ -282,3 +282,8 @@ websockets                   # WebSocket support
 
 - `SIDE_QUIET_DB` is written only by Learn silence. `Config.side_quiet_db` is validated independently of `DEFAULT_SILENCE_THRESHOLD`; `apply_side_levels` installs it at capture start or uses SideEndDetector defaults. Ignore legacy `LEARNED_SILENCE` because ordinary Settings saves formerly set it. Upgraders should recalibrate once for automatic side detection.
 - `autoExportReady` requires AudD configured or a manual album pick; otherwise Finish uses manual review. Library review opens `showFlowReview` while idle and Workbench during capture. Recording options including Learn silence live under Options. Onboarding prompts only when Discogs is missing; AudD remains optional. Keep Settings form values on non-2xx saves.
+
+## Recognition retries and review completion (Beta 9)
+
+- Live recognition attempts are scheduled at 2, 3, 5, 8, and 12 recorded minutes (`AUTO_ATTEMPT_SECONDS`). Each reads recent audio via `choose_excerpt`; delayed ticks retain at least 60 recorded seconds between attempts. Stop on a song match or non-retryable account error. Imports and the finish queue retain their existing request budgets. Keep the schedule and request count in both recognition panels and README consistent.
+- `onExportComplete` advances the matching guided flow to `done` even while Workbench or Library is visible, before waiting for the library scan. Guard late scan results against a replaced flow. Workbench's success card offers `Record the next one`; resetting the flow must not interrupt an active capture/export. `tests/frontend/review_export.test.js` covers both completion paths and starting another recording.

@@ -489,13 +489,19 @@ function vinylFlowMixin() {
 
         /** app.js hook: an export finished. */
         async onExportComplete(fileId, outputPath) {
+            // Fix splits exports in the Workbench. Finish the matching recording flow
+            // regardless of the visible tab, before the library's disk scan returns.
+            const flow = this.flow;
+            if (fileId === flow.fileId && ['review', 'done'].includes(flow.step) && !this.recordingActive) {
+                flow.donePath = outputPath || '';
+                flow.step = 'done';
+            }
             await this.loadLibrary();
-            if (this.view !== 'record' || fileId !== this.flow.fileId) return;
-            this.flow.donePath = outputPath || '';
+            // The user may already have started the next record during the refresh.
+            if (this.flow !== flow || fileId !== flow.fileId || flow.step !== 'done') return;
             const folderName = (outputPath || '').split(/[\\/]/).pop();
             const album = this.library.albums.find(a => a.folder === folderName || a.folder.endsWith('/' + folderName));
-            this.flow.doneAlbumId = album?.id || null;
-            this.flow.step = 'done';
+            flow.doneAlbumId = album?.id || null;
         },
 
         flowOpenInLibrary() {
@@ -504,10 +510,12 @@ function vinylFlowMixin() {
         },
 
         flowRecordNext() {
-            if (this.recordingActive) return;
+            if (this.recordingActive || this.recordingBusy || this.isProcessing || this.analyzing) return;
+            this._flowSeq++;
             this.resetForNextFile();
             this.flow = freshFlow();
             this.recordingTitle = '';
+            this.setView('record');
         },
 
         // ---------------------------------------------------------------- Library

@@ -203,11 +203,84 @@ def test_triggers_on_recorded_time_not_pause_time_and_caps_retries(service):
     rec.seconds(179)
     svc.tick()
     assert provider.calls == 1
-    rec.seconds(180)
-    svc.tick()
+    for seconds, next_at in [(180, 300), (300, 480), (480, 720), (720, None)]:
+        previous_calls = provider.calls
+        rec.seconds(seconds - 1)
+        svc.tick()
+        assert provider.calls == previous_calls
+        rec.seconds(seconds)
+        svc.tick()
+        assert provider.calls == previous_calls + 1
+        assert svc.status()["next_at"] == next_at
+        if next_at:
+            assert f"{next_at // 60}:{next_at % 60:02d}" in svc.status()["message"]
+        svc.tick()  # polling cannot spend another request on the same audio
+        assert provider.calls == previous_calls + 1
     rec.seconds(3600)
     svc.tick()
-    assert provider.calls == 2 and resolver.calls == 0
+    assert provider.calls == 5 and resolver.calls == 0
+
+
+def test_delayed_recognition_does_not_burst_through_missed_attempts(service):
+    svc, rec, provider, resolver = service
+    provider.results = [None]
+    rec.seconds(900)
+    svc.tick()
+    assert provider.calls == 1 and svc.status()["next_at"] == 960
+    for seconds in (900, 901, 959):
+        rec.seconds(seconds)
+        svc.tick()
+    assert provider.calls == 1
+    rec.seconds(960)
+    svc.tick()
+    assert provider.calls == 2 and svc.status()["next_at"] == 1020
+
+
+def test_later_success_cancels_remaining_automatic_requests(service):
+    svc, rec, provider, resolver = service
+    provider.results = [None, None, SONG]
+    for seconds in (120, 180, 300, 480, 720, 3600):
+        rec.seconds(seconds)
+        svc.tick()
+    assert provider.calls == 3 and resolver.calls == 1
+    assert svc.status()["state"] == "matched"
+    assert svc.status()["selected_release"]["id"] == 1
+    assert svc.status()["next_at"] is None
+
+
+def test_retry_reads_later_audio_from_growing_recording(service, monkeypatch):
+    svc, rec, provider, resolver = service
+    capture = pcm_file(rec.root / rec.snapshot["id"], rate=8000, seconds=180)
+    rec.snapshot.update(capture)
+    offsets = []
+    def extract(snapshot):
+        clip, offset = choose_excerpt(snapshot)
+        offsets.append(offset)
+        return clip, offset
+    monkeypatch.setattr("recognition.choose_excerpt", extract)
+    provider.results = [None, SONG]
+    for seconds in (120, 180):
+        rec.snapshot["frames"] = seconds * 8000
+        svc.tick()
+    assert provider.calls == 2 and resolver.calls == 1
+    assert offsets[0] + 10 <= 120
+    assert offsets[1] >= 125  # the second 45-second search window cannot reuse the first clip
+    assert offsets[1] + 10 <= 180
+    assert svc.status()["excerpt_offset"] == offsets[1]
+
+
+def test_manual_identification_with_auto_disabled_does_not_promise_retries(service):
+    svc, rec, provider, resolver = service
+    provider.results = [None]
+    svc.begin(rec.snapshot["id"], enabled=False)
+    rec.seconds(120)
+    svc.request()
+    svc.tick()
+    assert provider.calls == 1 and svc.status()["next_at"] is None
+    assert "Will try later" not in svc.status()["message"]
+    rec.seconds(720)
+    svc.tick()
+    assert provider.calls == 1
 
 
 def test_success_persists_album_and_does_not_repeat_paid_recognition(service):

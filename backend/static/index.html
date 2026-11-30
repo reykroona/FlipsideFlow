@@ -795,7 +795,7 @@
                         <h2 class="text-2xl text-primary" x-text="selectedRelease ? `${selectedRelease.artist} — ${selectedRelease.title}` : 'Exported'"></h2>
                         <p class="text-xs font-mono text-muted break-all" x-text="flow.donePath"></p>
                         <div class="flex flex-wrap gap-2 pt-2">
-                            <button type="button" class="vf-btn vf-btn-primary" @click="flowRecordNext()"><svg class="vf-icon" aria-hidden="true" focusable="false"><use href="#vf-icon-record"></use></svg> Record the next one</button>
+                            <button type="button" class="vf-btn vf-btn-primary" @click="flowRecordNext()" :disabled="recordingActive || recordingBusy || isProcessing || analyzing"><svg class="vf-icon" aria-hidden="true" focusable="false"><use href="#vf-icon-record"></use></svg> Record the next one</button>
                             <button type="button" class="vf-btn" @click="flowOpenInLibrary()">Open in Library</button>
                             <button type="button" class="vf-btn" x-show="flow.doneAlbumId" @click="revealInFinder(flow.doneAlbumId)">Show in Finder</button>
                         </div>
@@ -811,7 +811,7 @@
                     <button type="button" class="vf-btn vf-btn-sm" @click="openRecognitionSettings()" x-text="songRecognition.configured ? 'AudD settings' : 'Set up AudD'"></button>
                 </div>
                 <p role="status" class="text-sm text-secondary" x-text="flowRecognitionMessage"></p>
-                <p class="text-xs text-muted">AudD receives a 10-second excerpt from the WAV being recorded, with one retry around 3 minutes if needed. Recording continues; the original WAV stays local.</p>
+                <p class="text-xs text-muted">AudD receives a fresh 10-second excerpt around 2, 3, 5, 8, and 12 recorded minutes until a song is identified (up to 5 requests). Recording continues; the original WAV stays local.</p>
                 <p x-show="!discogsConfigured" class="text-xs vf-warn">Add your Discogs token in Settings too, so the identified song can load its album and tracklist.</p>
                 <p x-show="flowRecognition?.song" class="text-sm text-primary" x-text="flowRecognition?.song ? `Identified: ${flowRecognition.song.artist} — ${flowRecognition.song.title}` : ''"></p>
                 <template x-if="flowRecognition?.selected_release">
@@ -1260,7 +1260,7 @@
                                 <input type="checkbox" x-model="identifyAlbum" :disabled="recordingActive || recordingBusy">
                                 Identify album automatically
                             </label>
-                            <p class="text-xs text-secondary">AudD receives a 10-second music excerpt after 2 recorded minutes, with one retry around 3 minutes if needed. Your original WAV stays local.</p>
+                            <p class="text-xs text-secondary">AudD receives a fresh 10-second music excerpt around 2, 3, 5, 8, and 12 recorded minutes until a song is identified (up to 5 requests). Your original WAV stays local.</p>
                             <p x-show="songRecognition.recording_id === recorder.id && recorder.id" role="status" class="text-sm text-secondary" x-text="songRecognition.message"></p>
                             <p x-show="songRecognition.song && songRecognition.recording_id === recorder.id" class="text-sm font-semibold text-primary"
                                x-text="songRecognition.song ? `${songRecognition.song.artist} — ${songRecognition.song.title}` : ''"></p>
@@ -1928,6 +1928,11 @@
                     <div x-show="successMessage" x-cloak class="rounded-lg p-6" style="background-color: rgba(229, 161, 0, 0.1); border: 2px solid var(--vf-amber);">
                         <h3 class="text-lg font-bold text-primary mb-2"><svg class="vf-icon" aria-hidden="true" focusable="false"><use href="#vf-icon-check"></use></svg> Processing Complete!</h3>
                         <p class="text-secondary" x-text="successMessage"></p>
+                        <button type="button" x-show="recordingEnabled && flow.step === 'done' && flow.fileId === currentFileId"
+                                @click="flowRecordNext()" :disabled="recordingActive || recordingBusy || isProcessing || analyzing"
+                                class="mt-4 mr-2 px-6 py-2 btn-primary rounded-lg">
+                            <svg class="vf-icon" aria-hidden="true" focusable="false"><use href="#vf-icon-record"></use></svg> Record the next one
+                        </button>
                         <button @click="resetForNextFile()" class="mt-4 px-6 py-2 btn-primary rounded-lg">
                             Process Next File
                         </button>

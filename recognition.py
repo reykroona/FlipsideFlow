@@ -23,9 +23,12 @@ import requests
 
 from recording import FRAME_BYTES, HEADER_BYTES
 
-AUTO_START_SECONDS = 120
-RETRY_SECONDS = 60
-MAX_AUTO_ATTEMPTS = 2
+# Spread later attempts across more of the side, rather than giving up during
+# the first song. All times count saved audio, so pausing never advances them.
+AUTO_ATTEMPT_SECONDS = (120, 180, 300, 480, 720)
+AUTO_START_SECONDS = AUTO_ATTEMPT_SECONDS[0]
+RETRY_SECONDS = 60  # minimum fresh audio between attempts, even after a delayed tick
+MAX_AUTO_ATTEMPTS = len(AUTO_ATTEMPT_SECONDS)
 CLIP_SECONDS = 10
 
 
@@ -382,7 +385,8 @@ class RecognitionService:
                 self._publish(cancel, state="needs_setup", message="Add an AudD API token to enable recognition.")
                 return
             attempts = state["attempts"] + (0 if song else 1)
-            next_at = max(180, snapshot["frames"] / snapshot["rate"] + RETRY_SECONDS) if attempts < MAX_AUTO_ATTEMPTS else None
+            next_at = (max(AUTO_ATTEMPT_SECONDS[attempts], snapshot["frames"] / snapshot["rate"] + RETRY_SECONDS)
+                       if state["enabled"] and not song and attempts < MAX_AUTO_ATTEMPTS else None)
             self._publish(cancel, state="looking_up" if song else "identifying", attempts=attempts, next_at=next_at,
                           message="Looking for the album on Discogs…" if song else "Identifying a short excerpt with AudD…")
         try:
@@ -392,9 +396,12 @@ class RecognitionService:
                 if cancel.is_set():
                     raise Cancelled()
                 if song is None:
-                    self._publish(cancel, state="no_match", message="No song match. Will retry after another minute of recording." if next_at else "No song match. You can identify again or search Discogs manually.")
+                    retry_time = f"{int(next_at) // 60}:{int(next_at) % 60:02d}" if next_at else None
+                    self._publish(cancel, state="no_match", message=
+                                  f"No song match. Will try later audio at about {retry_time} recorded." if next_at else
+                                  "No song match. You can identify again or search Discogs manually.")
                     return
-                self._publish(cancel, song=song, excerpt_offset=offset, state="looking_up", message="Song identified. Looking for the album on Discogs…")
+                self._publish(cancel, song=song, excerpt_offset=offset, next_at=None, state="looking_up", message="Song identified. Looking for the album on Discogs…")
             candidates, selected = self.resolver.resolve(song, cancel)
             self._publish(cancel, state="matched" if candidates else "no_album", candidates=candidates, selected_release=selected,
                           message="Likely album loaded. The exact pressing is unconfirmed." if selected else

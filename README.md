@@ -15,7 +15,7 @@ Turn your vinyl recordings into perfectly tagged, organized digital files in min
 
 ## Use FlipsideFlow
 
-- 🖥️ **Desktop app (Apple Silicon Mac):** [Download the app ZIP](https://github.com/reykroona/FlipsideFlow/releases/download/v0.1.0-beta.8/FlipsideFlow-0.1.0-beta.8-macos-arm64.zip), or browse [releases](https://github.com/reykroona/FlipsideFlow/releases). No Docker, Python, or FFmpeg installation required. See [Desktop Apps (Beta)](#desktop-apps-beta) for installation.
+- 🖥️ **Desktop app (Apple Silicon Mac):** [Download the app ZIP](https://github.com/reykroona/FlipsideFlow/releases/download/v0.1.0-beta.9/FlipsideFlow-0.1.0-beta.9-macos-arm64.zip), or browse [releases](https://github.com/reykroona/FlipsideFlow/releases). No Docker, Python, or FFmpeg installation required. See [Desktop Apps (Beta)](#desktop-apps-beta) for installation.
 - 🐳 **Docker (self-hosted):** run locally via [Quick Start (Docker)](#quick-start-docker)
 - ⚙️ **Python local mode:** see [Manual Setup (Non-Docker)](#manual-setup-non-docker)
 
@@ -126,7 +126,7 @@ Tokens are stored locally and persist across app restarts. If one service fails 
 
 The downloadable beta is for **Apple Silicon Macs (M1 or newer) running macOS 14 Sonoma or later**. Windows and Intel Mac packaging recipes are included in the source, but this release supplies only an ARM64 Mac app.
 
-1. Download `FlipsideFlow-0.1.0-beta.8-macos-arm64.zip` from [Releases](https://github.com/reykroona/FlipsideFlow/releases).
+1. Download `FlipsideFlow-0.1.0-beta.9-macos-arm64.zip` from [Releases](https://github.com/reykroona/FlipsideFlow/releases).
 2. Unzip it and drag **FlipsideFlow.app** to **Applications**. Quit an older running copy before opening the new one.
 3. The beta is ad-hoc signed and **not notarized by Apple**. If macOS blocks it, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** and confirm.
 4. Allow microphone access when prompted, connect your Scarlett, and select its CoreAudio input. AudD and Discogs tokens are needed only for their online features.
@@ -211,9 +211,13 @@ The **Set up AudD / AudD settings** button opens the same Settings section.
 
 After two minutes of recorded audio (pauses do not count), FlipsideFlow sends a
 10-second excerpt to AudD. It skips silence, heavily clipped audio, and pause/flip
-seams. If no song is found or a temporary error occurs, it makes at most one
-automatic retry a minute later. **Identify now** allows a manual attempt after
-10 seconds. Account/token/quota errors require attention before retrying.
+seams. If no song is found or a temporary error occurs, it retries around **3, 5,
+8, and 12 recorded minutes**, selecting fresh audio from the latest 45 seconds
+each time. It stops as soon as a song is identified, with at most **five automatic
+attempts during recording**. Delayed attempts remain at least one recorded minute
+apart. Each request counts toward your AudD usage. **Identify now** allows a manual
+attempt after 10 seconds. Account/token/quota errors stop automatic retries and
+require attention before retrying.
 The original stereo 24-bit WAV is never altered or uploaded; only the recognition
 copy is converted to mono 16-bit. Network work runs separately from capture.
 
